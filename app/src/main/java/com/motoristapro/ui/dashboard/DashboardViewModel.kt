@@ -36,6 +36,8 @@ import com.motoristapro.ui.manutencao.DadosKm
 import com.motoristapro.ui.manutencao.maisUrgente
 import com.motoristapro.veiculo.OrigemOdometro
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.mapLatest
+import com.motoristapro.data.local.entity.ItemManutencao
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -165,6 +167,22 @@ class DashboardViewModel(private val app: MotoristaApp) : ViewModel() {
     val leitorConectado: StateFlow<Boolean> = OfertaAccessibilityService.conectado
     val gpsRodando: StateFlow<Boolean> = JornadaService.rodando
 
+    /**
+     * O item de manutenção mais perto de vencer, quando já está dentro do aviso
+     * (Menu ▸ Manutenção ▸ "Me avisar antes"). É o cartão amarelo do Início.
+     */
+    val manutencaoChegando: StateFlow<Pair<ItemManutencao, Long>?> =
+        combine(repo.manutencoes(), app.odometro.mudou, app.preferencias.avisoManutencaoKm) { itens, _, aviso ->
+            itens to aviso
+        }.mapLatest { (itens, aviso) ->
+            val km = app.odometro.atual()?.km ?: return@mapLatest null
+            itens.filter { it.intervaloKm > 0 }
+                .map { it to it.faltamKm(km) }
+                .filter { it.second <= aviso }
+                .minByOrNull { it.second }
+        }.catch { emit(null) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val plataformas: StateFlow<List<Plataforma>> = repo.plataformasAtivas()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -178,8 +196,14 @@ class DashboardViewModel(private val app: MotoristaApp) : ViewModel() {
         viewModelScope.launch {
             runCatching { repo.iniciarJornada() }
                 .onSuccess {
-                    if (comGps) JornadaService.iniciar(app)
-                    _mensagens.send(if (comGps) "Turno iniciado • GPS medindo os km" else "Turno iniciado (sem GPS)")
+                    val gpsLigou = comGps && JornadaService.iniciar(app)
+                    _mensagens.send(
+                        when {
+                            gpsLigou -> "Turno iniciado • GPS medindo os km"
+                            comGps -> "Turno iniciado • o GPS não ligou agora, toque em Retomar GPS"
+                            else -> "Turno iniciado (sem GPS)"
+                        }
+                    )
                 }
                 .onFailure { _mensagens.send("Erro ao iniciar turno: ${it.message}") }
         }
@@ -189,21 +213,35 @@ class DashboardViewModel(private val app: MotoristaApp) : ViewModel() {
     suspend fun dadosKm(encerrando: Boolean): DadosKm {
         val perfil = runCatching { repo.obterPerfilCusto() }.getOrNull()?.paraDados()
         val cfg = runCatching { repo.obterConfiguracao() }.getOrNull()
+        val veiculos = runCatching { repo.veiculos().first() }.getOrDefault(emptyList())
+        val ativo = veiculos.firstOrNull { it.id == app.preferencias.veiculoAtivo.value }
         return DadosKm(
+            // Com mais de um veículo, a pergunta do início também escolhe com qual rodar.
+            veiculos = if (encerrando) emptyList() else veiculos,
+            veiculoAtivo = ativo?.id ?: app.preferencias.veiculoAtivo.value,
             atual = app.odometro.atual(),
             inicio = if (encerrando) app.odometro.leituraDoInicio() else null,
             urgente = maisUrgente(runCatching { repo.manutencoes().first() }.getOrDefault(emptyList())),
             custoKmCentavos = cfg?.custoKmCentavos ?: 0,
-            tipo = perfil?.tipoVeiculo ?: TipoVeiculo.MOTO,
-            nomeVeiculo = cfg?.veiculoNome?.takeIf { it.isNotBlank() } ?: perfil?.veiculoNome?.takeIf { it.isNotBlank() }
+            tipo = ativo?.tipo?.let { t -> runCatching { TipoVeiculo.valueOf(t) }.getOrNull() }
+                ?: perfil?.tipoVeiculo ?: TipoVeiculo.MOTO,
+            nomeVeiculo = ativo?.nome ?: cfg?.veiculoNome?.takeIf { it.isNotBlank() } ?: perfil?.veiculoNome?.takeIf { it.isNotBlank() }
         )
     }
+
+    /** Escolheu outro veículo na pergunta do início. */
+    suspend fun trocarVeiculo(id: Long) = app.veiculos.ativar(id)
 
     fun registrarKm(km: Long, encerrando: Boolean) =
         app.odometro.registrar(km, if (encerrando) OrigemOdometro.FIM else OrigemOdometro.INICIO)
 
     /** Religa o GPS de um turno que ficou aberto (ex.: o sistema encerrou o serviço). */
-    fun retomarGps() = JornadaService.iniciar(app)
+    fun retomarGps() {
+        if (JornadaService.iniciar(app)) return
+        viewModelScope.launch {
+            _mensagens.send("Não deu para ligar o GPS: confira a localização precisa nas permissões do app")
+        }
+    }
 
     /** Pausar/retomar o turno sem encerrar: o almoço não conta como hora rodada. */
     fun alternarPausa() {

@@ -8,8 +8,11 @@ import com.motoristapro.data.repository.PACOTE_99
 import android.accessibilityservice.AccessibilityService
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
+import com.motoristapro.diagnostico.RegistroErros
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.motoristapro.MotoristaApp
@@ -43,7 +46,9 @@ import kotlinx.coroutines.launch
 class OfertaAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
-    private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    // Com o handler, um erro numa tarefa (salvar, registrar, conferir o
+    // resumo) fica anotado e o leitor continua; sem ele, o processo inteiro caía.
+    private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.Main + RegistroErros.handler("leitor"))
 
     private var overlay: OverlayOferta? = null
     private var cartaoResumo: CartaoResumo? = null
@@ -103,8 +108,39 @@ class OfertaAccessibilityService : AccessibilityService() {
     private var leitorOcr: LeitorOcr? = null
     private var ultimoOcrEm = 0L
 
-    /** Apps em que a oferta só foi reconhecida pela imagem (ex.: 99). */
-    private val pacotesQuePrecisamOcr = mutableSetOf<String>()
+    /**
+     * Apps em que a oferta só foi reconhecida pela imagem (ex.: 99), com a hora
+     * em que isso aconteceu. Vale [VALIDADE_OCR_MS]: antes era para sempre, e
+     * uma leitura por imagem na Uber (segurar a bolha) deixava o app tirando
+     * print do mapa parado a cada 1,2 s até o celular reiniciar.
+     */
+    private val pacotesQuePrecisamOcr = HashMap<String, Long>()
+
+    private fun precisaOcr(pacote: String): Boolean {
+        val em = pacotesQuePrecisamOcr[pacote] ?: return false
+        if (System.currentTimeMillis() - em > VALIDADE_OCR_MS) {
+            pacotesQuePrecisamOcr.remove(pacote)
+            return false
+        }
+        return true
+    }
+
+    /** Thread só para percorrer a árvore de acessibilidade (ver [varrerTela]). */
+    private val threadTrabalho = HandlerThread("leitor-varredura").apply { start() }
+    private val trabalho = Handler(threadTrabalho.looper)
+
+    /** Uma coleta em andamento; evento novo no meio só marca [varrerDeNovo]. */
+    private var varrendo = false
+    private var varrerDeNovo = false
+
+    /** "Ler agora" (bolha): se o texto não achar oferta, tenta pela imagem no fim da varredura. */
+    private var ocrSeNaoAchar = false
+
+    /** Leituras por imagem seguidas sem oferta (ou com falha): cada uma alonga a espera da próxima. */
+    private var ocrVaziosSeguidos = 0
+
+    /** Corridas registradas há pouco (assinatura -> hora): toque duplo não vira duas corridas. */
+    private val registradasAgora = HashMap<String, Long>()
 
     // ================================================================== ciclo de vida
 
@@ -117,8 +153,9 @@ class OfertaAccessibilityService : AccessibilityService() {
         try {
             conectar()
         } catch (e: Throwable) {
-            Log.e(TAG, "Falha ao conectar o leitor", e)
-            _conectado.value = true
+            RegistroErros.anotar("conectar o leitor", e)
+            // Sem cartão não há leitura: mostra "desligado" em vez de fingir que lê.
+            _conectado.value = overlay != null && limites != null
         }
     }
 
@@ -205,6 +242,10 @@ class OfertaAccessibilityService : AccessibilityService() {
                 AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
                     val agora = System.currentTimeMillis()
                     ultimoEvento[pacote] = agora
+                    // Janela nova (o card da oferta abrindo) zera a espera da
+                    // leitura por imagem: ela só cresce com o mapa parado, nunca
+                    // pode atrasar a oferta que acabou de chegar.
+                    if (event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) ocrVaziosSeguidos = 0
                     // Debounce com prazo: o mapa do inDrive (ou o cronômetro da
                     // oferta) dispara eventos sem parar, e um debounce puro
                     // adiava a leitura para sempre — a corrida da Uber que tocava
@@ -231,6 +272,8 @@ class OfertaAccessibilityService : AccessibilityService() {
         // nenhuma — que é exatamente o que vinha acontecendo.
         runCatching { AvisoLeitor.aoCair(this) }
         handler.removeCallbacksAndMessages(null)
+        trabalho.removeCallbacksAndMessages(null)
+        runCatching { threadTrabalho.quitSafely() }
         overlay?.liberar()
         overlay = null
         cartaoResumo?.liberar()
@@ -256,33 +299,102 @@ class OfertaAccessibilityService : AccessibilityService() {
     private fun varrerTelaComSeguranca() {
         try {
             varrerTela()
-        } catch (e: Exception) {
-            Log.e(TAG, "Erro ao varrer a tela", e)
+        } catch (e: Throwable) {
+            RegistroErros.anotar("varrer a tela", e)
         }
     }
 
+    /**
+     * A varredura em duas partes. A COLETA (percorrer a árvore de acessibilidade
+     * de todas as janelas — até 1500 nós, cada um uma chamada entre processos)
+     * roda na thread [trabalho]; o resto (interpretar, cartão, histórico) volta
+     * para a principal, onde mora o estado do leitor. Na principal, a coleta
+     * travava o cartão e a bolha a cada 0,4 s com o mapa mexendo.
+     */
     private fun varrerTela() {
+        if (overlay == null || limites == null) return
+        if (varrendo) {
+            varrerDeNovo = true
+            return
+        }
+        varrendo = true
+        trabalho.post {
+            val coleta = try {
+                coletar()
+            } catch (e: Throwable) {
+                RegistroErros.anotar("coletar a tela", e)
+                null
+            }
+            handler.post {
+                varrendo = false
+                try {
+                    if (coleta != null) continuarVarredura(coleta)
+                    if (ocrSeNaoAchar) {
+                        ocrSeNaoAchar = false
+                        if (overlay?.visivel != true && ocrDisponivel()) solicitarOcr(ultimoPacote ?: OfertaInDrive.PACOTE)
+                    }
+                } catch (e: Throwable) {
+                    RegistroErros.anotar("varrer a tela", e)
+                }
+                // Chegou evento novo durante a coleta: lê mais uma vez, já com a tela nova.
+                if (varrerDeNovo) {
+                    varrerDeNovo = false
+                    varrerTelaComSeguranca()
+                }
+            }
+        }
+    }
+
+    /** O que a thread de [trabalho] leu da tela. */
+    private class Coleta(
+        val foto: String?,
+        val textosFrente: List<String>,
+        val semDescricoes: List<Leitura>,
+        val comDescricoes: List<Leitura>
+    )
+
+    /**
+     * Até quando a coleta atual pode rodar (relógio de [SystemClock.uptimeMillis]).
+     * Só a thread de [trabalho] mexe nele.
+     *
+     * Cada nó lido é uma chamada entre processos, e o Android espera até 5 s
+     * por cada uma quando o app de corrida está ocupado (mapa redesenhando,
+     * app travado). Sem prazo, uma coleta podia levar minutos: nesse tempo
+     * nenhuma oferta nova era lida e o leitor parecia ter fechado.
+     */
+    private var prazoColeta = 0L
+
+    /** Só leitura da árvore: nada de estado do leitor aqui (roda fora da thread principal). */
+    private fun coletar(): Coleta {
+        prazoColeta = SystemClock.uptimeMillis() + ORCAMENTO_COLETA_MS
+        val foto = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+            ?.takeIf { it in PACOTES_FOTO }
+        if (foto != null) return Coleta(foto, coletarTextosDaFrente(), emptyList(), emptyList())
+        // As duas leituras de uma vez: a com descrições só era feita quando a
+        // primeira não achava oferta — que é quase sempre (mapa sem oferta).
+        return Coleta(null, emptyList(), coletarLeituras(incluirDescricoes = false), coletarLeituras(incluirDescricoes = true))
+    }
+
+    private fun continuarVarredura(c: Coleta) {
         if (overlay == null || limites == null) return
 
         // Foto de uma oferta aberta no WhatsApp, Facebook, Instagram, Telegram
         // ou na Galeria: lê só pela IMAGEM, e só com a foto em tela cheia (poucos
         // textos na tela). O texto da conversa nunca vira oferta — "R$ 20" e
         // "5 km" numa mensagem não são corrida.
-        val foto = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
-            ?.takeIf { it in PACOTES_FOTO }
+        val foto = c.foto
         if (foto != null) {
-            val textos = coletarTextosDaFrente()
-            if (textos.size <= MAX_TEXTOS_FOTO && ocrDisponivel()) solicitarOcr(foto)
+            if (c.textosFrente.size <= MAX_TEXTOS_FOTO && ocrDisponivel()) solicitarOcr(foto)
             else processarResultado(null, foto)
             return
         }
 
         // 1ª tentativa: só textos visíveis. 2ª: inclui descrições de acessibilidade de todos os nós
         // (alguns apps colocam o texto do card só na descrição do container).
-        var leituras = coletarLeituras(incluirDescricoes = false)
+        var leituras = c.semDescricoes
         var resultado = interpretar(leituras)
         if (resultado == null) {
-            val comDescricoes = coletarLeituras(incluirDescricoes = true)
+            val comDescricoes = c.comDescricoes
             resultado = interpretar(comDescricoes)
             if (resultado != null || leituras.all { it.textos.isEmpty() }) leituras = comDescricoes
         }
@@ -309,7 +421,7 @@ class OfertaAccessibilityService : AccessibilityService() {
         // (evita ficar tirando print à toa em telas que têm texto mas não têm oferta).
         val semValorEmTexto = leituras.none { l -> l.textos.any { it.contains("R$") } }
         val quaseSemTexto = leituras.sumOf { it.textos.size } < 15
-        val pacoteOcr = leituras.any { it.pacote in pacotesQuePrecisamOcr }
+        val pacoteOcr = leituras.any { precisaOcr(it.pacote) }
 
         // inDrive: se o motorista esta decidindo uma corrida mas a leitura nao
         // fechou, falta o km da viagem — o mapa pode nao estar na arvore de
@@ -338,7 +450,7 @@ class OfertaAccessibilityService : AccessibilityService() {
         // da imagem. A conta agora é app por app.
         val appSemTexto = leituras.groupBy { it.pacote }.entries.firstOrNull { (p, janelas) ->
             val t = janelas.flatMap { it.textos }
-            t.none { it.contains("R$") } && (t.size < 15 || p in pacotesQuePrecisamOcr)
+            t.none { it.contains("R$") } && (t.size < 15 || precisaOcr(p))
         }?.key
 
         if (resultado == null && ocrDisponivel() &&
@@ -486,6 +598,14 @@ class OfertaAccessibilityService : AccessibilityService() {
     }
 
     /** Limita o OCR a uma captura por [INTERVALO_OCR_MS]; pedidos no meio do intervalo são reagendados. */
+    /**
+     * Espera entre duas leituras por imagem. Com oferta na tela, a mínima; a
+     * cada leitura vazia seguida ela dobra (até [INTERVALO_OCR_MAX_MS], 3 s): o mapa
+     * parado não precisa de print a cada 1,2 s, e o card da 99 fica 15 s na tela.
+     */
+    private fun intervaloOcr(): Long =
+        (INTERVALO_OCR_MS shl (ocrVaziosSeguidos - 1).coerceIn(0, 3)).coerceAtMost(INTERVALO_OCR_MAX_MS)
+
     private fun solicitarOcr(pacote: String) {
         val ocr = leitorOcr ?: LeitorOcr(this).also { leitorOcr = it }
         if (ocr.ocupado) return
@@ -498,7 +618,7 @@ class OfertaAccessibilityService : AccessibilityService() {
         // Quem manda é quem está na frente AGORA: o pacote que veio do pedido
         // pode ser de uma leitura de alguns décimos atrás, de outro aplicativo.
         val alvo = emFrente?.takeIf { it in PACOTES_ALVO || it in PACOTES_FOTO } ?: pacote
-        val espera = INTERVALO_OCR_MS - (System.currentTimeMillis() - ultimoOcrEm)
+        val espera = intervaloOcr() - (System.currentTimeMillis() - ultimoOcrEm)
         if (espera > 0) {
             handler.removeCallbacks(varrerRunnable)
             handler.postDelayed(varrerRunnable, espera)
@@ -507,6 +627,7 @@ class OfertaAccessibilityService : AccessibilityService() {
         ultimoOcrEm = System.currentTimeMillis()
         ocr.ler { linhas ->
             if (linhas == null) {
+                ocrVaziosSeguidos++
                 // A captura falhou — quase sempre porque o Android recusa dois
                 // prints muito seguidos. Antes isto era silencioso: o leitor
                 // parecia "não ler nada" e o diagnóstico mostrava a leitura por
@@ -516,8 +637,12 @@ class OfertaAccessibilityService : AccessibilityService() {
                     origem = "imagem (OCR)",
                     motivo = "a captura da tela falhou — tentando de novo em seguida"
                 )
-                handler.removeCallbacks(varrerRunnable)
-                handler.postDelayed(varrerRunnable, INTERVALO_OCR_MS)
+                // Tenta de novo só algumas vezes: tela protegida (banco, senha)
+                // falha sempre, e repetir sem fim era bateria jogada fora.
+                if (ocrVaziosSeguidos <= MAX_FALHAS_OCR) {
+                    handler.removeCallbacks(varrerRunnable)
+                    handler.postDelayed(varrerRunnable, intervaloOcr())
+                }
                 return@ler
             }
             // Capturou a nossa própria tela: não é leitura, é ruído. Sai sem
@@ -539,7 +664,12 @@ class OfertaAccessibilityService : AccessibilityService() {
                 OfertaInDrive.porQueNaoLeu(linhas, listaInDriveValida())
             } else null
             registrarDiagnostico(linhas, listOf(alvo), 1, achado?.oferta, origem = "imagem (OCR)", motivo = motivo)
-            if (achado != null) pacotesQuePrecisamOcr += achado.pacote
+            if (achado != null) {
+                pacotesQuePrecisamOcr[achado.pacote] = System.currentTimeMillis()
+                ocrVaziosSeguidos = 0
+            } else {
+                ocrVaziosSeguidos++
+            }
             processarResultado(achado?.oferta, achado?.pacote ?: alvo, achado?.total ?: 1)
         }
     }
@@ -738,11 +868,14 @@ class OfertaAccessibilityService : AccessibilityService() {
         incluirDescricoes: Boolean
     ) {
         if (profundidade > MAX_PROFUNDIDADE || saida.size >= MAX_TEXTOS) return
+        if (prazoColeta > 0L && SystemClock.uptimeMillis() > prazoColeta) return
 
-        val texto = no.text?.toString()?.trim()
+        // Texto gigante (descrição de um container inteiro, página web) não é
+        // oferta e só deixa a interpretação lenta na thread principal.
+        val texto = no.text?.toString()?.trim()?.take(MAX_CARACTERES_TEXTO)
         if (!texto.isNullOrEmpty()) saida += texto
 
-        val descricao = no.contentDescription?.toString()?.trim()
+        val descricao = no.contentDescription?.toString()?.trim()?.take(MAX_CARACTERES_TEXTO)
         if (!descricao.isNullOrEmpty() && descricao != texto) {
             // Sem incluirDescricoes, só folhas sem texto: a descrição de um container costuma
             // repetir o texto dos filhos (o parser também ignora trechos repetidos).
@@ -792,6 +925,11 @@ class OfertaAccessibilityService : AccessibilityService() {
         idHistorico: Long? = ultimaOfertaId
     ) {
         val repo = (application as MotoristaApp).repository
+        // Toque duplo, ou cartão + notificação: a mesma oferta só vira UMA corrida.
+        val agora = System.currentTimeMillis()
+        registradasAgora.entries.removeAll { agora - it.value > JANELA_REGISTRO_MS }
+        if (registradasAgora.containsKey(oferta.assinatura)) return
+        registradasAgora[oferta.assinatura] = agora
         // Registrou (pelo cartão ou pela notificação): a notificação sai, para
         // não registrar a mesma corrida duas vezes.
         ofertaDaNotificacao = null
@@ -802,7 +940,10 @@ class OfertaAccessibilityService : AccessibilityService() {
                 if (idHistorico != null) repo.marcarOfertaRegistrada(idHistorico)
             }
                 .onSuccess { overlay?.marcarRegistrada() }
-                .onFailure { Log.e(TAG, "Falha ao registrar corrida", it) }
+                .onFailure {
+                    registradasAgora.remove(oferta.assinatura)
+                    RegistroErros.anotar("registrar corrida", it)
+                }
         }
     }
 
@@ -865,10 +1006,11 @@ class OfertaAccessibilityService : AccessibilityService() {
         assinaturaDispensada = null
         ultimaAssinatura = null
         varredurasVazias = 0
-        varrerTela()
-        if (overlay?.visivel != true && ocrDisponivel()) {
-            solicitarOcr(ultimoPacote ?: OfertaInDrive.PACOTE)
-        }
+        ocrVaziosSeguidos = 0
+        // A leitura agora termina depois (a coleta roda fora da thread principal):
+        // a leitura por imagem, se o texto não achar oferta, vem no fim dela.
+        ocrSeNaoAchar = true
+        varrerTelaComSeguranca()
     }
 
     /** Usado pelo botão "Testar" do Dashboard: mostra uma oferta fictícia por 6 segundos. */
@@ -900,6 +1042,12 @@ class OfertaAccessibilityService : AccessibilityService() {
         private const val JANELA_APPS_ATIVOS_MS = 15_000L
         private const val MAX_PROFUNDIDADE = 80
         private const val MAX_TEXTOS = 1500
+
+        /** Tempo máximo de uma coleta da árvore (as duas leituras juntas). */
+        private const val ORCAMENTO_COLETA_MS = 1_500L
+
+        /** Corte de cada texto lido: oferta nenhuma tem mais do que isto numa linha. */
+        private const val MAX_CARACTERES_TEXTO = 300
         // Conta a partir da última vez que a oferta foi VISTA, não da primeira:
         // a mesma oferta parada na tela não duplica, mas outra corrida igual
         // (mesmo valor, km e tempo) que chega um minuto depois é outra corrida.
@@ -913,11 +1061,23 @@ class OfertaAccessibilityService : AccessibilityService() {
          * calada — e a 99, que só é lida por imagem, simplesmente não aparecia.
          */
         private const val INTERVALO_OCR_MS = 1_200L
+
+        /** Teto da espera entre leituras por imagem sem oferta. */
+        private const val INTERVALO_OCR_MAX_MS = 3_000L
+
+        /** Capturas que falham seguidas antes de parar de insistir (até o próximo evento da tela). */
+        private const val MAX_FALHAS_OCR = 4
+
+        /** Quanto tempo "precisa de imagem" vale para um app depois de uma leitura por imagem. */
+        private const val VALIDADE_OCR_MS = 10 * 60 * 1000L
+
+        /** A mesma oferta registrada de novo dentro disto é toque duplo. */
+        private const val JANELA_REGISTRO_MS = 2 * 60 * 1000L
         private const val VALIDADE_LISTA_MS = 10 * 60 * 1000L
         private const val MAX_CORRIDAS_LISTA = 40
 
         /** Loga todos os textos lidos (para calibrar as Regex). Mude para false na versão final. */
-        const val LOG_TEXTOS = true
+        val LOG_TEXTOS = com.motoristapro.BuildConfig.DEBUG
 
         const val PACOTE_IFOOD = "br.com.ifood.driver.app"
 
