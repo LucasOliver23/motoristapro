@@ -1,0 +1,29 @@
+MotoristaPro 5.1.5 — PACOTE URGENTE (testes na Release + schema do Room + README)
+================================================================================
+
+O QUE TEM AQUI (5 arquivos, nos mesmos caminhos do repositório)
+- .github/workflows/apk.yml        -> Release roda os testes ANTES de gerar o APK
+                                      e confere o schema do banco; falhou, não publica
+- .github/workflows/verificar.yml  -> confere o schema do banco também
+- app/build.gradle.kts             -> versão 5.1.5 (código 107)
+- README.md                        -> versão certa (5.1.5) e Checkup -> Copiloto
+- APAGAR.txt                       -> entrada da 5.1.5 no topo, com a lista de arquivos
+
+PASSO ÚNICO DO LUCAS ANTES DO PUSH (é o que destrava o schema)
+1. Copie os 5 arquivos por cima dos atuais na pasta do projeto.
+2. Abra o projeto no Android Studio e rode uma vez (ou ./gradlew assembleDebug).
+   O Room gera sozinho o arquivo:
+   app/schemas/com.motoristapro.data.local.AppDatabase/14.json
+3. Confira no GitHub Desktop que esse 14.json aparece como arquivo NOVO
+   junto com os 5 alterados. Sem ele, os workflows barram (de propósito).
+4. Commit com o Summary abaixo, push na branch de trabalho, confira o
+   "Verificar build" verde e faça o merge: a Release 5.1.5 sai com os
+   testes rodando dentro dela.
+
+SUMMARY (colar no GitHub Desktop)
+5.1.5: Release roda os testes antes de publicar, workflows conferem o schema do Room (v14) e README atualizado (versao e Copiloto)
+
+OBS.: aqui no ambiente do Thor não há Android Studio/JDK, então quem
+compila e gera o schema é o seu PC — o pacote foi conferido por leitura,
+diff e validação dos YAML, e a lógica da conferência do schema foi
+testada nos dois sentidos (sem arquivo barra, com arquivo libera).
