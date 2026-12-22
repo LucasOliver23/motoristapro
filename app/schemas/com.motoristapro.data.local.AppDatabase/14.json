@@ -1,0 +1,996 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 14,
+    "identityHash": "c32069623cfe69acae601f1e819375ef",
+    "entities": [
+      {
+        "tableName": "plataformas",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nome` TEXT NOT NULL, `cor_hex` TEXT, `ativa` INTEGER NOT NULL DEFAULT 1)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nome",
+            "columnName": "nome",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "corHex",
+            "columnName": "cor_hex",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "ativa",
+            "columnName": "ativa",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_plataformas_nome",
+            "unique": true,
+            "columnNames": [
+              "nome"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_plataformas_nome` ON `${TABLE_NAME}` (`nome`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "corridas",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `plataforma_id` INTEGER NOT NULL, `origem` TEXT NOT NULL, `destino` TEXT NOT NULL, `valor_centavos` INTEGER NOT NULL, `gorjeta_centavos` INTEGER NOT NULL DEFAULT 0, `distancia_m` INTEGER NOT NULL, `deslocamento_m` INTEGER NOT NULL DEFAULT 0, `duracao_seg` INTEGER NOT NULL, `inicio_em` INTEGER NOT NULL, `observacao` TEXT, `criado_em` INTEGER NOT NULL, `veiculo_id` INTEGER NOT NULL DEFAULT 1, FOREIGN KEY(`plataforma_id`) REFERENCES `plataformas`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "plataformaId",
+            "columnName": "plataforma_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "origem",
+            "columnName": "origem",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "destino",
+            "columnName": "destino",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valorCentavos",
+            "columnName": "valor_centavos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gorjetaCentavos",
+            "columnName": "gorjeta_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "distanciaMetros",
+            "columnName": "distancia_m",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deslocamentoMetros",
+            "columnName": "deslocamento_m",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "duracaoSegundos",
+            "columnName": "duracao_seg",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inicioEm",
+            "columnName": "inicio_em",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observacao",
+            "columnName": "observacao",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "criadoEm",
+            "columnName": "criado_em",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "veiculoId",
+            "columnName": "veiculo_id",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_corridas_plataforma_id",
+            "unique": false,
+            "columnNames": [
+              "plataforma_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_corridas_plataforma_id` ON `${TABLE_NAME}` (`plataforma_id`)"
+          },
+          {
+            "name": "index_corridas_inicio_em",
+            "unique": false,
+            "columnNames": [
+              "inicio_em"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_corridas_inicio_em` ON `${TABLE_NAME}` (`inicio_em`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "plataformas",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "plataforma_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "despesas",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `categoria` TEXT NOT NULL, `valor_centavos` INTEGER NOT NULL, `data_em` INTEGER NOT NULL, `descricao` TEXT, `litros_ml` INTEGER, `odometro_km` INTEGER, `criado_em` INTEGER NOT NULL, `veiculo_id` INTEGER NOT NULL DEFAULT 1)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "categoria",
+            "columnName": "categoria",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valorCentavos",
+            "columnName": "valor_centavos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dataEm",
+            "columnName": "data_em",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "descricao",
+            "columnName": "descricao",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "litrosMl",
+            "columnName": "litros_ml",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "odometroKm",
+            "columnName": "odometro_km",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "criadoEm",
+            "columnName": "criado_em",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "veiculoId",
+            "columnName": "veiculo_id",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_despesas_data_em",
+            "unique": false,
+            "columnNames": [
+              "data_em"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_despesas_data_em` ON `${TABLE_NAME}` (`data_em`)"
+          },
+          {
+            "name": "index_despesas_categoria_data_em",
+            "unique": false,
+            "columnNames": [
+              "categoria",
+              "data_em"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_despesas_categoria_data_em` ON `${TABLE_NAME}` (`categoria`, `data_em`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "configuracoes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `meta_lucro_diario_centavos` INTEGER NOT NULL DEFAULT 0, `meta_lucro_mensal_centavos` INTEGER NOT NULL DEFAULT 0, `custo_km_centavos` INTEGER NOT NULL DEFAULT 0, `tarifa_minima_centavos` INTEGER NOT NULL DEFAULT 0, `meta_lucro_semanal_centavos` INTEGER NOT NULL DEFAULT 0, `veiculo_nome` TEXT, `consumo_km_l_x100` INTEGER NOT NULL DEFAULT 0, `preco_litro_centavos` INTEGER NOT NULL DEFAULT 0, `nome_motorista` TEXT, `telefone` TEXT, `cidade` TEXT, `dias_trabalho_mes` INTEGER NOT NULL DEFAULT 26, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "metaLucroDiarioCentavos",
+            "columnName": "meta_lucro_diario_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "metaLucroMensalCentavos",
+            "columnName": "meta_lucro_mensal_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "custoKmCentavos",
+            "columnName": "custo_km_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "tarifaMinimaCentavos",
+            "columnName": "tarifa_minima_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "metaLucroSemanalCentavos",
+            "columnName": "meta_lucro_semanal_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "veiculoNome",
+            "columnName": "veiculo_nome",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "consumoKmLx100",
+            "columnName": "consumo_km_l_x100",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "precoLitroCentavos",
+            "columnName": "preco_litro_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "nomeMotorista",
+            "columnName": "nome_motorista",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "telefone",
+            "columnName": "telefone",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "cidade",
+            "columnName": "cidade",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "diasTrabalhoMes",
+            "columnName": "dias_trabalho_mes",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "26"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "jornadas",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `inicio_em` INTEGER NOT NULL, `fim_em` INTEGER, `metros_gps` INTEGER NOT NULL DEFAULT 0, `seg_offline` INTEGER NOT NULL DEFAULT 0, `seg_aguardando` INTEGER NOT NULL DEFAULT 0, `seg_buscando` INTEGER NOT NULL DEFAULT 0, `seg_esperando` INTEGER NOT NULL DEFAULT 0, `seg_em_viagem` INTEGER NOT NULL DEFAULT 0, `seg_uber` INTEGER NOT NULL DEFAULT 0, `seg_99` INTEGER NOT NULL DEFAULT 0, `seg_ifood` INTEGER NOT NULL DEFAULT 0, `seg_indrive` INTEGER NOT NULL DEFAULT 0, `pausada_em` INTEGER NOT NULL DEFAULT 0, `seg_pausados` INTEGER NOT NULL DEFAULT 0, `veiculo_id` INTEGER NOT NULL DEFAULT 1)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inicioEm",
+            "columnName": "inicio_em",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fimEm",
+            "columnName": "fim_em",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "metrosGps",
+            "columnName": "metros_gps",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "segOffline",
+            "columnName": "seg_offline",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "segAguardando",
+            "columnName": "seg_aguardando",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "segBuscando",
+            "columnName": "seg_buscando",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "segEsperando",
+            "columnName": "seg_esperando",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "segEmViagem",
+            "columnName": "seg_em_viagem",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "segUber",
+            "columnName": "seg_uber",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "seg99",
+            "columnName": "seg_99",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "segIfood",
+            "columnName": "seg_ifood",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "segInDrive",
+            "columnName": "seg_indrive",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "pausadaEm",
+            "columnName": "pausada_em",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "segPausados",
+            "columnName": "seg_pausados",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "veiculoId",
+            "columnName": "veiculo_id",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_jornadas_inicio_em",
+            "unique": false,
+            "columnNames": [
+              "inicio_em"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_jornadas_inicio_em` ON `${TABLE_NAME}` (`inicio_em`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "ofertas",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `recebida_em` INTEGER NOT NULL, `plataforma` TEXT NOT NULL, `valor_centavos` INTEGER NOT NULL, `metros` INTEGER NOT NULL, `minutos` INTEGER NOT NULL, `paradas` INTEGER NOT NULL DEFAULT 0, `classificacao` TEXT NOT NULL, `registrada` INTEGER NOT NULL DEFAULT 0, `nota` REAL, `origem` TEXT, `destino` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recebidaEm",
+            "columnName": "recebida_em",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "plataforma",
+            "columnName": "plataforma",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valorCentavos",
+            "columnName": "valor_centavos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "metros",
+            "columnName": "metros",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "minutos",
+            "columnName": "minutos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "paradas",
+            "columnName": "paradas",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "classificacao",
+            "columnName": "classificacao",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "registrada",
+            "columnName": "registrada",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "nota",
+            "columnName": "nota",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "origem",
+            "columnName": "origem",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "destino",
+            "columnName": "destino",
+            "affinity": "TEXT",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_ofertas_recebida_em",
+            "unique": false,
+            "columnNames": [
+              "recebida_em"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_ofertas_recebida_em` ON `${TABLE_NAME}` (`recebida_em`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "custos_fixos",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nome` TEXT NOT NULL, `valor_mensal_centavos` INTEGER NOT NULL, `ativo` INTEGER NOT NULL DEFAULT 1, `origem` TEXT NOT NULL DEFAULT 'MANUAL')",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nome",
+            "columnName": "nome",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valorMensalCentavos",
+            "columnName": "valor_mensal_centavos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ativo",
+            "columnName": "ativo",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "origem",
+            "columnName": "origem",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'MANUAL'"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "perfil_custo",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `forma` TEXT NOT NULL DEFAULT 'QUITADO', `tipo_veiculo` TEXT NOT NULL DEFAULT 'MOTO', `veiculo_nome` TEXT, `tipo_trabalho` TEXT NOT NULL DEFAULT 'PASSAGEIROS', `valor_veiculo_centavos` INTEGER NOT NULL DEFAULT 0, `parcela_mensal_centavos` INTEGER NOT NULL DEFAULT 0, `aluguel_mensal_centavos` INTEGER NOT NULL DEFAULT 0, `seguro_mensal_centavos` INTEGER NOT NULL DEFAULT 0, `ipva_percent_x100` INTEGER NOT NULL DEFAULT 400, `ipva_em_reais` INTEGER NOT NULL DEFAULT 0, `ipva_anual_centavos` INTEGER NOT NULL DEFAULT 0, `desvalorizacao_anual_x100` INTEGER NOT NULL DEFAULT 1000, `outros_mensais_centavos` INTEGER NOT NULL DEFAULT 0, `revisao_centavos` INTEGER NOT NULL DEFAULT 0, `intervalo_revisao_km` INTEGER NOT NULL DEFAULT 0, `troca_oleo_centavos` INTEGER NOT NULL DEFAULT 0, `intervalo_oleo_km` INTEGER NOT NULL DEFAULT 0, `jogo_pneus_centavos` INTEGER NOT NULL DEFAULT 0, `duracao_pneus_km` INTEGER NOT NULL DEFAULT 0, `outros_desgaste_centavos` INTEGER NOT NULL DEFAULT 0, `outros_desgaste_km` INTEGER NOT NULL DEFAULT 0, `combustivel` TEXT NOT NULL DEFAULT 'GASOLINA', `preco_litro_centavos` INTEGER NOT NULL DEFAULT 0, `consumo_x100` INTEGER NOT NULL DEFAULT 0, `km_por_dia` INTEGER NOT NULL DEFAULT 0, `dias_por_semana` INTEGER NOT NULL DEFAULT 6, `horas_por_dia` INTEGER NOT NULL DEFAULT 10, `meta_lucro_mensal_centavos` INTEGER NOT NULL DEFAULT 0, `calculado_em` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "forma",
+            "columnName": "forma",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'QUITADO'"
+          },
+          {
+            "fieldPath": "tipoVeiculo",
+            "columnName": "tipo_veiculo",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'MOTO'"
+          },
+          {
+            "fieldPath": "veiculoNome",
+            "columnName": "veiculo_nome",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "tipoTrabalho",
+            "columnName": "tipo_trabalho",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'PASSAGEIROS'"
+          },
+          {
+            "fieldPath": "valorVeiculoCentavos",
+            "columnName": "valor_veiculo_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "parcelaMensalCentavos",
+            "columnName": "parcela_mensal_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "aluguelMensalCentavos",
+            "columnName": "aluguel_mensal_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "seguroMensalCentavos",
+            "columnName": "seguro_mensal_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "ipvaPercentX100",
+            "columnName": "ipva_percent_x100",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "400"
+          },
+          {
+            "fieldPath": "ipvaEmReais",
+            "columnName": "ipva_em_reais",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "ipvaAnualCentavos",
+            "columnName": "ipva_anual_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "desvalorizacaoAnualX100",
+            "columnName": "desvalorizacao_anual_x100",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1000"
+          },
+          {
+            "fieldPath": "outrosMensaisCentavos",
+            "columnName": "outros_mensais_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "revisaoCentavos",
+            "columnName": "revisao_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "intervaloRevisaoKm",
+            "columnName": "intervalo_revisao_km",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "trocaOleoCentavos",
+            "columnName": "troca_oleo_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "intervaloOleoKm",
+            "columnName": "intervalo_oleo_km",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "jogoPneusCentavos",
+            "columnName": "jogo_pneus_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "duracaoPneusKm",
+            "columnName": "duracao_pneus_km",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "outrosDesgasteCentavos",
+            "columnName": "outros_desgaste_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "outrosDesgasteKm",
+            "columnName": "outros_desgaste_km",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "combustivel",
+            "columnName": "combustivel",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'GASOLINA'"
+          },
+          {
+            "fieldPath": "precoLitroCentavos",
+            "columnName": "preco_litro_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "consumoX100",
+            "columnName": "consumo_x100",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "kmPorDia",
+            "columnName": "km_por_dia",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "diasPorSemana",
+            "columnName": "dias_por_semana",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "6"
+          },
+          {
+            "fieldPath": "horasPorDia",
+            "columnName": "horas_por_dia",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "10"
+          },
+          {
+            "fieldPath": "metaLucroMensalCentavos",
+            "columnName": "meta_lucro_mensal_centavos",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "calculadoEm",
+            "columnName": "calculado_em",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "manutencoes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nome` TEXT NOT NULL, `intervalo_km` INTEGER NOT NULL, `odometro_ultima_km` INTEGER NOT NULL, `atualizado_em` INTEGER NOT NULL, `veiculo_id` INTEGER NOT NULL DEFAULT 1)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nome",
+            "columnName": "nome",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "intervaloKm",
+            "columnName": "intervalo_km",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "odometroUltimaKm",
+            "columnName": "odometro_ultima_km",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "atualizadoEm",
+            "columnName": "atualizado_em",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "veiculoId",
+            "columnName": "veiculo_id",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "veiculos",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nome` TEXT NOT NULL, `tipo` TEXT NOT NULL, `combustivel` TEXT NOT NULL, `consumo_km_l_x100` INTEGER NOT NULL, `preco_litro_centavos` INTEGER NOT NULL, `custo_km_centavos` INTEGER NOT NULL, `tarifa_minima_centavos` INTEGER NOT NULL, `criado_em` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nome",
+            "columnName": "nome",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tipo",
+            "columnName": "tipo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "combustivel",
+            "columnName": "combustivel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "consumoKmLx100",
+            "columnName": "consumo_km_l_x100",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "precoLitroCentavos",
+            "columnName": "preco_litro_centavos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "custoKmCentavos",
+            "columnName": "custo_km_centavos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tarifaMinimaCentavos",
+            "columnName": "tarifa_minima_centavos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "criadoEm",
+            "columnName": "criado_em",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c32069623cfe69acae601f1e819375ef')"
+    ]
+  }
+}
