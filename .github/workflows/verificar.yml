@@ -21,6 +21,17 @@ jobs:
       - name: Baixar o código
         uses: actions/checkout@v4
 
+      - name: Conferir o schema do banco (Room)
+        run: |
+          VERSAO=$(grep -m1 'const val VERSAO_BANCO' app/src/main/java/com/motoristapro/data/local/AppDatabase.kt | grep -o '[0-9]\+')
+          ARQ="app/schemas/com.motoristapro.data.local.AppDatabase/${VERSAO}.json"
+          if [ ! -f "$ARQ" ]; then
+            echo "::error::Falta o schema do banco v${VERSAO}: $ARQ"
+            echo "Compile uma vez no seu PC (./gradlew assembleDebug): o Room gera esse arquivo. Envie ele junto neste mesmo commit."
+            exit 1
+          fi
+          echo "Schema do banco v${VERSAO} presente: $ARQ"
+
       - name: Instalar o Java 17
         uses: actions/setup-java@v4
         with:

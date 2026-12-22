@@ -2,7 +2,7 @@
 
 App Android para **motorista e entregador de aplicativo** (Uber, 99, iFood e inDrive) que lê a oferta de corrida na tela, mostra na hora se ela compensa — com o custo real do veículo — e controla o dia de trabalho: lucro, jornada, metas, km, manutenção e relatórios.
 
-Versão atual: **5.0.0** (banco de dados v14) · Android 8.0+ (minSdk 26, targetSdk 35) · Kotlin + Jetpack Compose.
+Versão atual: **5.1.5** (banco de dados v14) · Android 8.0+ (minSdk 26, targetSdk 35) · Kotlin + Jetpack Compose.
 
 ---
 
@@ -42,7 +42,7 @@ Versão atual: **5.0.0** (banco de dados v14) · Android 8.0+ (minSdk 26, target
 | **Relatório do mês em PDF** | Ganhos por app, despesas, custos fixos, lucro, km e horas, com a lista do mês — para imposto, banco ou financiamento. |
 | **Conta e nuvem** | Login (e-mail/senha e Google), backup automático no Firestore, backup em arquivo e exportação CSV. |
 | **Assinatura** | Teste grátis + planos mensal/trimestral pagos no Mercado Pago, liberados por função no servidor. |
-| **Outros** | Bolha flutuante com o lucro do dia, widget na tela inicial, resumo às 22h, aviso por voz, endereços de risco, atualização automática do APK, checkup do app com o último erro registrado. |
+| **Outros** | Bolha flutuante com o lucro do dia, widget na tela inicial, resumo às 22h, aviso por voz, endereços de risco, atualização automática do APK, Copiloto (checkup do app) com o último erro registrado. |
 
 ---
 
@@ -68,7 +68,7 @@ OverlayOferta (cartão)  +  NotificacaoOferta  +  AvisoVoz  +  histórico (tabel
 - **OCR econômico**: só quando o app não expõe texto; o "precisa de imagem" de cada app vale 10 min; sem oferta, a espera entre prints cresce de 1,2 s até 3 s e volta ao mínimo quando abre uma janela nova; falha de captura tenta no máximo 4 vezes. A cópia da imagem roda fora da thread principal.
 - **Vários apps abertos**: vale o app que mexeu por último; duas ofertas iguais seguidas não viram uma só (janela de 60 s pela última vez vista).
 - **Apps de foto** (WhatsApp, Instagram, Galeria…): só leitura por imagem e só com a foto em tela cheia — texto de conversa nunca vira oferta. Bancos e outros apps **não** são lidos.
-- **Robustez**: toda leitura é protegida; os escopos de coroutine do leitor, da jornada e da assinatura têm `CoroutineExceptionHandler`; o último erro fica em **Menu ▸ Checkup do app** (`RegistroErros`). Se o leitor parar, o app avisa na barra de notificações.
+- **Robustez**: toda leitura é protegida; os escopos de coroutine do leitor, da jornada e da assinatura têm `CoroutineExceptionHandler`; o último erro fica em **Menu ▸ Copiloto** (`RegistroErros`). Se o leitor parar, o app avisa na barra de notificações.
 
 Pacotes lidos (`OfertaAccessibilityService.PACOTES_ALVO`): `com.ubercab.driver`, `com.app99.driver`, `br.com.ifood.driver.app`, `sinet.startup.inDriver`. Ao incluir um app, atualize também `res/xml/accessibility_service_config.xml`.
 
@@ -78,11 +78,11 @@ Pacotes lidos (`OfertaAccessibilityService.PACOTES_ALVO`): `com.ubercab.driver`,
 
 | Aba | Conteúdo |
 |---|---|
-| **Início** | Lucro líquido de hoje com a meta e o ritmo (R$/h vs meta por hora), cartão do pacote da 99, alerta de manutenção chegando, números do dia, atalhos (Semáforo, Veículo, Checkup) e o cartão da jornada. |
+| **Início** | Lucro líquido de hoje com a meta e o ritmo (R$/h vs meta por hora), cartão do pacote da 99, alerta de manutenção chegando, números do dia, atalhos (Semáforo, Veículo, Copiloto) e o cartão da jornada. |
 | **Corridas** | Histórico de ofertas lidas e corridas registradas por dia/semana/mês, filtro por app, aceitas × recusadas, endereços com "ver no mapa". |
 | **Finanças** | Mês com entradas e saídas, despesas por categoria, extrato, uso do pacote de ganhos da 99 e **Relatório do mês (PDF)**. |
 | **Atividade** | Resumo do período, R$ por hora conectada, mapa de calor, gráficos e e as análises **Melhores horários**, **Comparar apps** e **Relatório do mês (PDF)**, abertas ali mesmo. |
-| **Menu** | 8 entradas (4.18): **Perfil**, **Leitor de ofertas** (semáforo, aparência do cartão, notificação, voz, bolha, endereços de risco, app de navegação, testar com print e — só para quem roda 99 — pacote 0%), **Meus veículos** (custos e manutenção), **Suas metas**, **Checkup**, **Conta e nuvem** (backup e planilhas), **Assinatura** e **Ajustes** (tema, resumo das 22h, versão). Voltar de uma tela de dentro leva para a de cima. |
+| **Menu** | 8 entradas (4.18): **Perfil**, **Leitor de ofertas** (semáforo, aparência do cartão, notificação, voz, bolha, endereços de risco, app de navegação, testar com print e — só para quem roda 99 — pacote 0%), **Meus veículos** (custos e manutenção), **Suas metas**, **Copiloto**, **Conta e nuvem** (backup e planilhas), **Assinatura** e **Ajustes** (tema, resumo das 22h, versão). Voltar de uma tela de dentro leva para a de cima. |
 
 Os desenhos aprovados de cada recurso ficam em `mockups/` (HTML + PNG).
 
@@ -178,9 +178,9 @@ Sem `app/google-services.json` o app compila e roda **sem login e sem nuvem** (d
 ## Publicar uma versão (CI/CD)
 
 ```
-branch de trabalho ──push──► "Verificar build" (compila + testes)
+branch de trabalho ──push──► "Verificar build" (schema do banco + compila + testes)
         │
-        └── PR para main ──merge──► "Gerar APK": APK assinado + Release v<versão> + versao.json
+        └── PR para main ──merge──► "Gerar APK": confere o schema, roda os testes e SÓ ENTÃO gera o APK assinado + Release v<versão> + versao.json
                                              │
                                              └── o app vê a versão nova e se atualiza sozinho
 ```
@@ -189,6 +189,7 @@ Passos de cada versão:
 
 1. Suba `versionCode` e `versionName` em `app/build.gradle.kts`.
 2. Atualize `APAGAR.txt` (o que mudou, arquivos novos/alterados, se o banco mudou).
+   Se o banco mudou de versão, o schema novo (`app/schemas/com.motoristapro.data.local.AppDatabase/<versão>.json`, gerado ao compilar no seu PC) tem que ir junto no mesmo commit — os dois workflows barram sem ele.
 3. Envie para a branch de trabalho e espere o **Verificar build** ficar verde.
 4. Abra o PR e faça o merge na `main`: o **Gerar APK** publica a Release.
 5. No celular: **Menu ▸ Versão do app ▸ Procurar atualização**.
@@ -210,7 +211,7 @@ Segredos do GitHub usados pelo `apk.yml`: `GOOGLE_SERVICES_JSON`, `KEYSTORE_BASE
 
 1. Instale o APK da última Release e abra o app.
 2. **Leitor de ofertas**: Configurações ▸ Acessibilidade ▸ Apps baixados ▸ **MotoristaPro – Leitor de ofertas** ▸ ligar. No Android 13+, se aparecer "configuração restrita": Informações do app ▸ ⋮ ▸ **Permitir configurações restritas**.
-3. **Bateria sem restrições** e **inicialização automática** (Xiaomi, Samsung, Motorola) — o **Checkup do app** tem atalho para cada uma.
+3. **Bateria sem restrições** e **inicialização automática** (Xiaomi, Samsung, Motorola) — o **Copiloto** tem atalho para cada uma.
 4. **Notificações** liberadas (aviso de leitor caído, lembretes, resumo).
 5. Rode o **assistente de custo** (Menu ▸ Meu veículo e custos) e defina a **meta** e as **horas por dia** (Menu ▸ Suas metas).
 6. Em **Manutenção**, informe o km do painel e cadastre os itens.
@@ -221,8 +222,8 @@ Segredos do GitHub usados pelo `apk.yml`: `GOOGLE_SERVICES_JSON`, `KEYSTORE_BASE
 
 | Sintoma | O que fazer |
 |---|---|
-| "MotoristaPro – Leitor de ofertas: Não está funcionando" | Desligar e ligar o leitor em Acessibilidade; se repetir, reiniciar o celular. Depois de **toda atualização** o Android costuma derrubar o leitor uma vez. Conferir bateria sem restrições e inicialização automática. Se cair sozinho, copiar o **Último erro do app** no Checkup. |
-| Cartão não aparece na 99 | Ligar a **leitura por imagem** (Checkup) — a 99 não expõe o texto da oferta. |
+| "MotoristaPro – Leitor de ofertas: Não está funcionando" | Desligar e ligar o leitor em Acessibilidade; se repetir, reiniciar o celular. Depois de **toda atualização** o Android costuma derrubar o leitor uma vez. Conferir bateria sem restrições e inicialização automática. Se cair sozinho, copiar o **Último erro do app** no Copiloto. |
+| Cartão não aparece na 99 | Ligar a **leitura por imagem** (Copiloto) — a 99 não expõe o texto da oferta. |
 | Oferta lida errada | Menu ▸ Leitor de ofertas mostra o diagnóstico da última leitura (textos e motivo). |
 | Km da manutenção errado | Manutenção ▸ **Corrigir** o odômetro; o app também pergunta o km ao iniciar/encerrar a jornada. |
 | Atualização não chega | Menu ▸ Versão do app ▸ Procurar atualização; conferir se o **Gerar APK** da `main` terminou. |
@@ -244,5 +245,5 @@ Segredos do GitHub usados pelo `apk.yml`: `GOOGLE_SERVICES_JSON`, `KEYSTORE_BASE
 
 - Radar de eventos de volta só com fonte automática (ex.: API-Football e voos do aeroporto numa função agendada), nunca cadastro à mão.
 - Tirar a varredura da árvore de acessibilidade da thread principal.
-- Testes de migração do Room (`MigrationTestHelper`) e exportação do schema em `app/schemas/`.
+- Testes de migração do Room com `MigrationTestHelper` (o schema em `app/schemas/` já é exigido pelos workflows desde a 5.1.5: sem o arquivo da versão atual do banco, nem a verificação nem a Release passam).
 - Publicação na Play Store.
