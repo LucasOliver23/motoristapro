@@ -1,0 +1,79 @@
+MOTORISTAPRO — PACOTE VISUAL 5.2.0 (a cara nova, mockup v3 aprovado)
+==================================================================
+
+O QUE E
+-------
+A identidade nova na linguagem do Rovia que voce aprovou no mockup v3:
+tema CLARO como cara do app, cartoes brancos, roxo de marca, numeros um
+a um na cor do resultado, veredito em palavra, bolha em pilula, Inicio
+com barra de meta + ultimas ofertas, transicoes por deslize.
+
+18 arquivos (15 alterados + 3 novos: 2 fontes e 1 foto). Banco
+continua v14: NENHUM schema novo nasce nesta versao.
+
+ARQUIVOS
+--------
+Tema e fontes:
+- ui/theme/Tema.kt — paletas novas (clara Rovia / escura marinho),
+  Nunito nos titulos e valores, Inter nos numeros (JetBrains Mono
+  aposentada), e a migracao de uma vez para o CLARO na atualizacao
+- res/font/nunito_extrabold.ttf, res/font/nunito_black.ttf — NOVOS
+- res/drawable-nodpi/inicio_motorista.jpg — NOVO (foto do Inicio)
+
+Telas e servicos:
+- ui/AppRaiz.kt — transicao entre abas por deslize (180 ms) e barra de
+  abas sobre cartao, com pilula atras da aba aberta
+- ui/dashboard/DashboardScreen.kt — Inicio: barra da meta no lugar do
+  medidor circular, foto + "Bora rodar?" sem turno, cartao "Ultimas
+  ofertas lidas"
+- ui/dashboard/DashboardViewModel.kt, data/repository/
+  FinanceiroRepository.kt, data/local/dao/OfertaDao.kt — fluxo das
+  ultimas 5 ofertas para o cartao novo
+- service/BolhaFlutuante.kt — bolha em pilula colada na borda:
+  translucida e so "R$" parado; "% DA META" em turno; nao cobre texto
+- service/OverlayOferta.kt — cartao da oferta: etiqueta CORRIDA BOA /
+  ANALISAR / CORRIDA RUIM, linha DE -> PARA, borda fina no branco
+- ui/mais/MaisLista.kt, MaisScreen.kt, MaisViewModel.kt — Menu mostra o
+  veiculo ATIVO de verdade ("Meu veiculo ativo · R$ 0,15/km")
+- ui/mais/LeitorScreen.kt — conectado cita os 4 apps (entra o inDrive)
+
+Versao e registro:
+- app/build.gradle.kts — 108 / 5.2.0
+- README.md, APAGAR.txt — versao e registro da 5.2.0
+
+COMO APLICAR (igual a 5.1.5)
+----------------------------
+1. GitHub Desktop na MAIN, Fetch/Pull para garantir a 5.1.5.
+2. Copie o conteudo de "arquivos/" por cima da pasta do projeto
+   (mantendo as pastas). Sao 18 arquivos.
+3. Crie a branch "visual-520" (Current branch > New branch).
+4. Android Studio: Sync e depois Build > Assemble Project (compila e
+   valida). NAO nasce schema novo (banco nao mudou).
+5. Volte ao Desktop: devem aparecer os 18 arquivos (15 modificados +
+   3 novos: 2 fontes e a foto — confira se nunito_extrabold.ttf,
+   nunito_black.ttf e inicio_motorista.jpg estao na lista).
+6. Commit com o Summary abaixo e Push origin.
+7. Pull Request para a main, confira o "Verificar build" verde, Merge.
+8. A Release 5.2.0 sai sozinha (com os testes dentro, como na 5.1.5).
+
+SUMMARY (colar no GitHub Desktop)
+---------------------------------
+5.2.0: visual novo (tema claro Rovia, Nunito/Inter, bolha em pilula, Inicio com barra e ultimas ofertas, transicoes por deslize) e correcoes do Menu e do Leitor
+
+DEPOIS DE INSTALAR NO CELULAR
+-----------------------------
+- O app abre UMA vez no tema CLARO sozinho (e a nova cara). Se quiser
+  o escuro novo (marinho), fica em Menu > Aparencia.
+- Confira: bolha parado/em turno sobre a Uber, cartao da oferta com
+  "CORRIDA BOA" e o DE -> PARA, Inicio com a foto sem turno e as
+  ultimas ofertas depois de rodar, Menu com a moto ativa no cabecalho.
+
+OBSERVACOES HONESTAS
+--------------------
+- NAO compilado aqui (a VM nao tem Android SDK): quem valida e o seu
+  Assemble + o "Verificar build" do GitHub, como na 5.1.5.
+- O PainelBolha (o painel que abre ao tocar na bolha) continua com o
+  estilo antigo por dentro; a bolha em si ja e a nova. Se quiser, ele
+  entra num pacote seguinte.
+- As fontes JetBrains Mono continuam em res/font sem uso (nao apaguei
+  arquivo nenhum neste pacote).
