@@ -39,6 +39,22 @@ jobs:
           echo "nome=$NOME"     >> "$GITHUB_OUTPUT"
           echo "Versão $NOME (código $CODIGO)"
 
+      - name: Conferir o schema do banco (Room)
+        run: |
+          VERSAO=$(grep -m1 'const val VERSAO_BANCO' app/src/main/java/com/motoristapro/data/local/AppDatabase.kt | grep -o '[0-9]\+')
+          ARQ="app/schemas/com.motoristapro.data.local.AppDatabase/${VERSAO}.json"
+          if [ ! -f "$ARQ" ]; then
+            echo "::error::Falta o schema do banco v${VERSAO}: $ARQ"
+            echo "Compile uma vez no seu PC (./gradlew assembleDebug): o Room gera esse arquivo. Envie ele junto neste mesmo commit."
+            exit 1
+          fi
+          echo "Schema do banco v${VERSAO} presente: $ARQ"
+
+      - name: Rodar os testes unitários (a Release só sai se passar)
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest
+
       - name: Restaurar o google-services.json (segredo)
         env:
           GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}

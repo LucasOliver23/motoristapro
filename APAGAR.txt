@@ -1,3 +1,32 @@
+APAGADO NESTA VERSAO (5.1.5)
+============================
+
+Nada apagado. O banco continua na versao 14 (sem migracao).
+Nenhuma mudanca no app em si: e uma versao de infraestrutura.
+
+Pacote urgente (qualidade da publicacao):
+- A Release (apk.yml) agora RODA OS TESTES UNITARIOS antes de compilar
+  o APK assinado. Se um teste falhar, nenhum APK e publicado.
+- Os dois workflows (apk.yml e verificar.yml) CONFEREM O SCHEMA do Room:
+  sem app/schemas/com.motoristapro.data.local.AppDatabase/14.json no
+  commit, a verificacao e a Release sao barradas com o aviso do que fazer.
+  >>> PASSO DO LUCAS, UMA VEZ SO: compilar no PC (Android Studio ou
+  ./gradlew assembleDebug) gera esse arquivo; envie ele junto com este
+  pacote (ele aparece como arquivo novo em app/schemas/.../14.json).
+- README atualizado: versao 5.1.5 (estava 5.0.0) e Checkup -> Copiloto
+  nos textos atuais (o nome mudou na 5.1.0).
+
+Arquivos alterados:
+  app/build.gradle.kts (5.1.5 / 107)
+  .github/workflows/apk.yml
+  .github/workflows/verificar.yml
+  README.md
+  APAGAR.txt (esta entrada)
+Arquivo novo (gerado ao compilar no PC, enviar junto):
+  app/schemas/com.motoristapro.data.local.AppDatabase/14.json
+
+------------------------------------------------------------------
+
 APAGADO NESTA VERSAO (5.1.4)
 ============================
 
